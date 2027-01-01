@@ -28,7 +28,8 @@ jobs:
           vst="$(find build -type d -name MVOCAL.vst3 -print -quit)"
           test -n "$vst"
           test -f "$vst/Contents/MacOS/MVOCAL"
-          lipo -verify_arch arm64 x86_64 "$vst/Contents/MacOS/MVOCAL"
+          lipo "$vst/Contents/MacOS/MVOCAL" -archs
+          lipo "$vst/Contents/MacOS/MVOCAL" -verify_arch arm64 x86_64
           codesign --force --deep --sign - "$vst"
           codesign --verify --deep --strict --verbose=2 "$vst"
           mkdir -p dist
