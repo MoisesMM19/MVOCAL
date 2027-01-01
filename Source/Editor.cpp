@@ -177,7 +177,7 @@ void WaveView::paint(juce::Graphics& g){
  g.setColour(line);g.drawHorizontalLine(int(mid),r.getX(),r.getRight());
  // Phrase detection strip, independently of edit regions.
  for(auto p:phrases){float x=std::max(r.getX(),toX(p.begin)),end=std::min(r.getRight(),toX(p.end));if(end>x){g.setColour(mint.withAlpha(.30f));g.fillRoundedRectangle(x,r.getBottom()+8,end-x,4,2);}}
- for(size_t i=0;i<editor.model.zones.size();++i){auto z=editor.model.zones[i];float x=std::max(r.getX(),toX(z.begin)),end=std::min(r.getRight(),toX(z.end));if(end<=x)continue;auto c=colorFor(z.fx);g.setColour(c.withAlpha(int(i)==editor.selected?.31f:.16f));g.fillRect(x,r.getY(),end-x,r.getHeight());g.setColour(c);g.fillRect(x,r.getY(),end-x,3);if(int(i)==editor.selected)g.drawRect(x,r.getY(),end-x,r.getHeight(),1.4f);
+ for(size_t i=0;i<editor.model.zones.size();++i){auto z=editor.model.zones[i];float x=std::max(r.getX(),toX(z.begin)),end=std::min(r.getRight(),toX(z.end));if(end<=x)continue;auto c=colorFor(z.fx);g.setColour(c.withAlpha(int(i)==editor.selected?.31f:.16f));g.fillRect(x,r.getY(),end-x,r.getHeight());g.setColour(c);g.fillRect(x,r.getY(),end-x,3.0f);if(int(i)==editor.selected)g.drawRect(x,r.getY(),end-x,r.getHeight(),1.4f);
  if(end-x>36){g.setFont(font(10,true));g.drawFittedText(mv::specs[int(z.fx)].name,int(x+4),int(r.getY()+5),int(end-x-8),18,juce::Justification::centredLeft,1);}
  }
  for(int px=int(r.getX());px<int(r.getRight());++px){int a=toSample(float(px))/128,b=toSample(float(px+1))/128;float lo=0,hi=0;
