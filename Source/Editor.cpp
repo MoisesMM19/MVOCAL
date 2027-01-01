@@ -26,6 +26,10 @@ public:
 MVEditor::MVEditor(MVProcessor& p):AudioProcessorEditor(&p),processor(p),style(std::make_unique<Style>()),wave(*this){
  setLookAndFeel(style.get());setResizable(true,true);setResizeLimits(940,610,1800,1100);setSize(1120,700);setWantsKeyboardFocus(true);
  formats.registerBasicFormats();
+ // WaveView owns rendering and mouse gestures. It must be attached to the editor,
+ // not just sized in resized(), or it never receives paint or input events.
+ wave.setComponentID("mvocal.waveform");wave.setName("Vocal waveform");
+ addAndMakeVisible(wave);
  auto setup=[this](juce::TextButton& b,std::function<void()> fn){addAndMakeVisible(b);b.onClick=std::move(fn);};
  setup(open,[this]{
  chooser=std::make_unique<juce::FileChooser>("Importar una voz",juce::File{},"*.wav;*.aif;*.aiff;*.flac;*.mp3;*.m4a");
@@ -47,7 +51,7 @@ MVEditor::MVEditor(MVProcessor& p):AudioProcessorEditor(&p),processor(p),style(s
  scroll.setRange(0,1,.001);scroll.setValue(0);scroll.onValueChange=[this]{wave.offset=float(scroll.getValue());wave.repaint();};
  for(auto* l:{&status,&detail,&clipName}){l->setFont(font(13));l->setColour(juce::Label::textColourId,muted);addAndMakeVisible(*l);}
  detail.setFont(font(13));clipName.setFont(font(12,true));setStatus("Importa un archivo o captura la voz del Mixer.");
- refresh(true);startTimerHz(20);
+ resized();refresh(true);startTimerHz(20);
 }
 MVEditor::~MVEditor(){stopTimer();if(captureActive){processor.stopCapture();auto a=processor.takeCapture();if(mv::valid(a))processor.setAudio(std::move(a));}processor.stopAudition();setLookAndFeel(nullptr);}
 void MVEditor::paint(juce::Graphics& g){
@@ -64,7 +68,7 @@ void MVEditor::paint(juce::Graphics& g){
  g.setColour(colorFor(f));g.setFont(font(22,true));g.drawText(mv::specs[int(f)].name,217,h-211,230,33,juce::Justification::centredLeft);
  g.setColour(muted);g.setFont(font(12));g.drawFittedText(descriptions[int(f)],217,h-171,juce::jmax(135,w/4-35),55,juce::Justification::topLeft,3);
  if(selected>=0&&selected<int(model.zones.size())&&model.audio){auto z=model.zones[size_t(selected)];g.setColour(colorFor(f));g.setFont(font(12,true));g.drawText(timeText(z.begin/model.audio->rate)+" — "+timeText(z.end/model.audio->rate),217,h-103,220,25,juce::Justification::centredLeft);}
- g.setColour(line);g.drawHorizontalLine(h-40,20,float(w-20));g.setColour(muted);g.setFont(font(10,true));g.drawText("VST3  •  v0.1.0",w-150,h-35,130,26,juce::Justification::centredRight);
+ g.setColour(line);g.drawHorizontalLine(h-40,20,float(w-20));g.setColour(muted);g.setFont(font(10,true));g.drawText("VST3  •  v0.1.1",w-150,h-35,130,26,juce::Justification::centredRight);
 }
 void MVEditor::resized(){
  int w=getWidth(),h=getHeight();int x=260;for(auto* b:{&open,&capture,&play,&stop,&loop,&dry}){int bw=b==&capture?92:b==&play?92:b==&dry?88:75;b->setBounds(x,24,bw,32);x+=bw+6;}
@@ -109,7 +113,7 @@ void MVEditor::selectZone(int i){selected=i;if(i>=0&&i<int(model.zones.size()))b
 void MVEditor::deleteZone(int i){if(i<0||i>=int(model.zones.size()))return;auto z=model.zones;z.erase(z.begin()+i);selected=-1;changeZones(std::move(z));}
 void MVEditor::stepHistory(bool back){auto& from=back?past:future;auto& to=back?future:past;if(from.empty())return;to.push_back(model.zones);auto z=std::move(from.back());from.pop_back();selected=-1;changeZones(std::move(z),false);}
 bool MVEditor::keyPressed(const juce::KeyPress& k){if(k==juce::KeyPress::deleteKey||k==juce::KeyPress::backspaceKey){deleteZone(selected);return true;}if(k.getModifiers().isCommandDown()&&(k.getKeyCode()=='Z'||k.getKeyCode()=='z')){stepHistory(!k.getModifiers().isShiftDown());return true;}return false;}
-bool MVEditor::isInterestedInFileDrag(const juce::StringArray& files){return files.size()==1;}
+bool MVEditor::isInterestedInFileDrag(const juce::StringArray& files){return files.size()==1&&!captureActive;}
 void MVEditor::filesDropped(const juce::StringArray& files,int,int){if(files.size()==1&&!captureActive)load(juce::File(files[0]));}
 void MVEditor::load(const juce::File& file){
  std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));if(!reader){setStatus("Formato no compatible. Prueba WAV, AIFF o FLAC.");return;}
@@ -161,12 +165,12 @@ std::pair<int,int> WaveView::visible()const{if(!source)return {0,1};int n=source
 int WaveView::toSample(float x)const{auto p=plot();auto [a,b]=visible();return juce::jlimit(a,b,int(a+(b-a)*juce::jlimit(0.f,1.f,(x-p.getX())/std::max(1.f,p.getWidth()))));}
 float WaveView::toX(int sample)const{auto p=plot();auto [a,b]=visible();return p.getX()+p.getWidth()*float(sample-a)/std::max(1,b-a);}
 void WaveView::setSource(std::shared_ptr<const mv::Audio> a){
- source=std::move(a);peaks.clear();phrases.clear();zoom=1;offset=0;editor.zoom.setValue(1,juce::dontSendNotification);editor.scroll.setValue(0,juce::dontSendNotification);
- if(source){phrases=mv::analyse(*source);constexpr int step=128;for(int i=0;i<source->size();i+=step){float min=0,max=0;for(auto& c:source->ch)for(int j=i;j<std::min(source->size(),i+step);++j){min=std::min(min,c[j]);max=std::max(max,c[j]);}peaks.emplace_back(min,max);}}
+ source=std::move(a);peaks.clear();phrases.clear();zoom=1;offset=0;displayPeak=.025f;dragStart=dragEnd=-1;editor.zoom.setValue(1,juce::dontSendNotification);editor.scroll.setValue(0,juce::dontSendNotification);
+ if(source){phrases=mv::analyse(*source);constexpr int step=128;for(int i=0;i<source->size();i+=step){float min=0,max=0;for(auto& c:source->ch)for(int j=i;j<std::min(source->size(),i+step);++j){min=std::min(min,c[j]);max=std::max(max,c[j]);}peaks.emplace_back(min,max);displayPeak=std::max(displayPeak,std::max(std::abs(min),std::abs(max)));}}
  repaint();
 }
 void WaveView::paint(juce::Graphics& g){
- auto bounds=getLocalBounds().toFloat();g.setColour(inset);g.fillRoundedRectangle(bounds,12);g.setColour(line);g.drawRoundedRectangle(bounds.reduced(.5f),12,1);
+ auto bounds=getLocalBounds().toFloat();g.setColour(inset);g.fillRoundedRectangle(bounds,12);g.setColour(fileOver?mint:line);g.drawRoundedRectangle(bounds.reduced(.5f),12,fileOver?2.0f:1.0f);
  auto r=plot();float mid=r.getCentreY(),amp=r.getHeight()*.45f;
  if(!source){
  g.setColour(line);g.drawHorizontalLine(int(mid),r.getX(),r.getRight());g.setColour(white);g.setFont(font(20,true));g.drawText("DROP YOUR VOCAL",getLocalBounds().reduced(20).translated(0,-18),juce::Justification::centred);
@@ -183,7 +187,7 @@ void WaveView::paint(juce::Graphics& g){
  for(int px=int(r.getX());px<int(r.getRight());++px){int a=toSample(float(px))/128,b=toSample(float(px+1))/128;float lo=0,hi=0;
  for(int k=a;k<=b&&k<int(peaks.size());++k){lo=std::min(lo,peaks[size_t(k)].first);hi=std::max(hi,peaks[size_t(k)].second);}
  int sample=toSample(float(px));juce::Colour c=white.withAlpha(.68f);for(auto it=editor.model.zones.rbegin();it!=editor.model.zones.rend();++it)if(sample>=it->begin&&sample<it->end){c=colorFor(it->fx);break;}
- g.setColour(c);g.drawVerticalLine(px,mid-std::min(1.f,hi)*amp,mid-std::max(-1.f,lo)*amp+1);}
+ g.setColour(c);g.drawVerticalLine(px,mid-std::min(1.f,hi/displayPeak)*amp,mid-std::max(-1.f,lo/displayPeak)*amp+1);}
  if(dragStart>=0&&dragEnd>=0){float a=toX(std::min(dragStart,dragEnd)),b=toX(std::max(dragStart,dragEnd));g.setColour(colorFor(editor.brush).withAlpha(.35f));g.fillRect(a,r.getY(),b-a,r.getHeight());g.setColour(colorFor(editor.brush));g.drawRect(a,r.getY(),b-a,r.getHeight(),1.5f);}
  if(editor.processor.isAuditioning()){float x=toX(int(editor.processor.auditionPosition()*source->rate));if(x>=r.getX()&&x<=r.getRight()){g.setColour(mint);g.drawVerticalLine(int(x),r.getY(),r.getBottom()+18);g.fillEllipse(x-3,r.getY()-4,6,6);}}
  g.setColour(muted);g.setFont(font(10));g.drawText("Frases detectadas  •  doble clic para pintar",int(r.getX()),getHeight()-18,300,15,juce::Justification::centredLeft);
@@ -205,3 +209,10 @@ void WaveView::mouseUp(const juce::MouseEvent& e){
 }
 void WaveView::mouseDoubleClick(const juce::MouseEvent& e){if(!source||editor.eraseEnabled)return;int at=toSample(e.position.x);for(auto p:phrases)if(at>=p.begin&&at<p.end){editor.addZone(p.begin,p.end);return;}}
 void WaveView::mouseWheelMove(const juce::MouseEvent&,const juce::MouseWheelDetails& wheel){editor.zoom.setValue(juce::jlimit(1.,12.,editor.zoom.getValue()+wheel.deltaY*3));}
+
+// The waveform is also an explicit drop target. Finder drops over the waveform
+// reach the same file-loading path as the IMPORT button and editor background.
+bool WaveView::isInterestedInFileDrag(const juce::StringArray& files){return editor.isInterestedInFileDrag(files);}
+void WaveView::fileDragEnter(const juce::StringArray& files,int,int){fileOver=isInterestedInFileDrag(files);repaint();}
+void WaveView::fileDragExit(const juce::StringArray&){fileOver=false;repaint();}
+void WaveView::filesDropped(const juce::StringArray& files,int x,int y){fileOver=false;repaint();editor.filesDropped(files,x,y);}

@@ -2,10 +2,14 @@
 #include "Processor.h"
 #include <future>
 class MVEditor;
-class WaveView final : public juce::Component {
+class WaveView final : public juce::Component, public juce::FileDragAndDropTarget {
 public:
  explicit WaveView(MVEditor& e):editor(e){}
  void setSource(std::shared_ptr<const mv::Audio>);
+ bool isInterestedInFileDrag(const juce::StringArray&) override;
+ void fileDragEnter(const juce::StringArray&,int,int) override;
+ void fileDragExit(const juce::StringArray&) override;
+ void filesDropped(const juce::StringArray&,int,int) override;
  void paint(juce::Graphics&) override;
  void mouseDown(const juce::MouseEvent&) override;
  void mouseDrag(const juce::MouseEvent&) override;
@@ -19,6 +23,8 @@ private:
  std::vector<std::pair<float,float>> peaks;
  std::vector<mv::Phrase> phrases;
  int dragStart=-1,dragEnd=-1;
+ bool fileOver=false;
+ float displayPeak=1.0f;
  int toSample(float) const;
  float toX(int) const;
  std::pair<int,int> visible()const;

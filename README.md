@@ -1,11 +1,18 @@
 # MVOCAL · Vocal Effect Painter
 
-MVOCAL es un editor de efectos creativos para voces en formato **VST3**, diseñado para insertar en un canal del Mixer de FL Studio. Interfaz oscura propia, pinceles por colores y edición no destructiva sobre la forma de onda. Versión 0.1.0 (beta).
+MVOCAL es un editor de efectos creativos para voces en formato **VST3**, diseñado para insertar en un canal del Mixer de FL Studio. Interfaz oscura propia, pinceles por colores y edición no destructiva sobre la forma de onda. Versión 0.1.1 (beta).
+
+## Cambios de v0.1.1
+
+- Corregida la forma de onda invisible: ahora el componente está registrado, se muestra y recibe gestos.
+- Arrastre de WAV directamente sobre la forma de onda; indicadores visuales durante el arrastre.
+- Visualización adaptada a la amplitud del clip, sin alterar el volumen del audio.
+- Prueba de regresión de la interfaz con archivo WAV sintético, detección del componente y renderizado de la forma de onda.
 
 ## Instalación en Mac
 
-1. En GitHub entra a **Actions → Build MVOCAL for macOS**, abre la ejecución más reciente que haya terminado correctamente y descarga el artefacto **MVOCAL-macOS-universal**. Si no hay ejecución, selecciona **Run workflow → Run workflow**.
-2. Descomprime el artefacto y luego el ZIP interior `MVOCAL-macOS-universal.vst3.zip`. Verás un paquete `MVOCAL.vst3`. No lo abras ni explotes su estructura interna.
+1. En GitHub entra a **Actions → Build MVOCAL for macOS**, abre la ejecución más reciente que haya terminado correctamente y descarga el artefacto **MVOCAL-v0.1.1-macOS-universal**. Si no hay ejecución, selecciona **Run workflow → Run workflow**.
+2. Descomprime el artefacto y luego el ZIP interior `MVOCAL-v0.1.1-macOS-universal.vst3.zip`. Verás un paquete `MVOCAL.vst3`. No lo abras ni explotes su estructura interna.
 3. En Finder pulsa Cmd+Shift+G e introduce `~/Library/Audio/Plug-Ins/VST3`. Crea la carpeta si falta y copia allí `MVOCAL.vst3`. Alternativamente, instala para todos los usuarios en `/Library/Audio/Plug-Ins/VST3` (puede pedir permiso de administrador).
 4. Abre FL Studio → **Options → Manage plugins**. Activa **Verify plugins** y pulsa **Find more plugins** (en algunas versiones, Find installed plugins). Comprueba que aparezca MVOCAL como efecto y márcalo como favorito.
 5. Abre el Mixer, selecciona la pista de tu voz y carga MVOCAL en un slot de efectos.
